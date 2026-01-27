@@ -1,0 +1,24 @@
+{
+    "ghana_fx_rates": {
+        "name": "USD/GHS FX Rates",
+        "description": "Daily Interbank FX Rates from Bank of Ghana",
+        "endpoint": "fx",
+        "grid": {
+            "w": 6,
+            "h": 4
+        },
+        "type": "table",
+        "params": {}
+    },
+    "ghana_bond_yields": {
+        "name": "GSE Bond Yields",
+        "description": "Latest yields for 2Y and 5Y GSE Bonds",
+        "endpoint": "bonds",
+        "grid": {
+            "w": 6,
+            "h": 4
+        },
+        "type": "table",
+        "params": {}
+    }
+}

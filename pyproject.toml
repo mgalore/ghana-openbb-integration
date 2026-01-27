@@ -1,0 +1,17 @@
+[project]
+name = "openbb-ghana"
+version = "0.1.0"
+description = "OpenBB Ghana Extension"
+dependencies = [
+    "openbb-core",
+]
+
+[project.entry-points."openbb_core_extension"]
+ghana = "openbb_ghana.router:router"
+
+[tool.setuptools]
+packages = ["openbb_ghana"]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"

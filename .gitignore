@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+.env
+.venv
+
+# OpenBB
+openbb_ghana.egg-info/
+.ruff_cache/
+.qodo/
+
+# Data
+*.db
+*.json
+!widgets.json
+downloads/
+
+# OS
+.DS_Store
