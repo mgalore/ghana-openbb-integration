@@ -19,9 +19,8 @@ from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.chrome.service import Service
 from webdriver_manager.chrome import ChromeDriverManager
 
-# Setup logging
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
-logger = logging.getLogger(__name__)
+# Use uvicorn logger for FastAPI integration
+logger = logging.getLogger("uvicorn.error")
 
 
 class BoGFXScraper:
@@ -89,23 +88,36 @@ class BoGFXScraper:
             if driver:
                 driver.quit()
 
-    def _parse_fx_data(self, fx_data: List[List[str]]) -> pd.DataFrame:
+    def _parse_fx_data(self, fx_data: List[List[str]]) -> Optional[pd.DataFrame]:
         """Parse scraped FX data into DataFrame"""
         records = []
         for row in fx_data:
             try:
-                # Extract rate - typically in format like "14.5000" or "14.50"
+                # Extract rate and volume from row
                 rate = None
+                volume = 0
+                numeric_values = []
+                
+                # Collect all numeric values from the row
                 for item in row:
-                    # Try to find numeric rate
                     cleaned = item.replace(',', '').strip()
                     try:
                         val = float(cleaned)
-                        if 1 < val < 100:  # Reasonable range for USD/GHS
-                            rate = val
-                            break
+                        numeric_values.append(val)
                     except ValueError:
                         continue
+                
+                # First numeric value in reasonable range is likely the rate
+                for val in numeric_values:
+                    if 1 < val < 100:  # Reasonable range for USD/GHS
+                        rate = val
+                        break
+                
+                # Look for volume (usually a larger number, millions/billions)
+                for val in numeric_values:
+                    if val > 100:  # Volume is typically much larger than the rate
+                        volume = val
+                        break
                 
                 if rate:
                     records.append({
@@ -115,17 +127,18 @@ class BoGFXScraper:
                         'high': rate,
                         'low': rate,
                         'close': rate,
-                        'volume': 0,
+                        'volume': volume,
                         'currency_pair': 'USD/GHS',
                         'scraped_at': datetime.now().isoformat()
                     })
+                    logger.debug(f"Parsed row: rate={rate}, volume={volume}")
             except Exception as e:
                 logger.debug(f"Error parsing row {row}: {e}")
                 continue
         
         return pd.DataFrame(records) if records else None
     
-    def scrape_historical_rates(self, days: int = 30) -> pd.DataFrame:
+    def scrape_historical_rates(self, days: int = 30) -> Optional[pd.DataFrame]:
         """
         Scrape historical rates. 
         Note: BoG may not provide easy historical access, so we'll simulate
@@ -271,7 +284,10 @@ class BoGFXScraper:
         df = self.scrape_historical_rates(days=30)
         
         # Calculate volatility
-        volatility_metrics = self.calculate_volatility(df)
+        if df is not None and not df.empty:
+            volatility_metrics = self.calculate_volatility(df)
+        else:
+            volatility_metrics = {'volatility_30d': None, 'data_points': 0}
         
         # Display results
         print("\n" + "="*60)
@@ -302,6 +318,12 @@ class BoGFXScraper:
 
 def main():
     """Main entry point"""
+    # Configure logging for standalone execution
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    )
+    
     scraper = BoGFXScraper()
     results = scraper.run()
     

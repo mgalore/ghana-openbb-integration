@@ -9,6 +9,7 @@ import pandas as pd
 import requests
 import os
 import logging
+from typing import Optional
 from datetime import datetime
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
@@ -16,9 +17,8 @@ from selenium.webdriver.chrome.service import Service
 from webdriver_manager.chrome import ChromeDriverManager
 import time
 
-# Setup logging
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
-logger = logging.getLogger(__name__)
+# Use uvicorn logger for FastAPI integration
+logger = logging.getLogger("uvicorn.error")
 
 class GSEBondParserExcel:
     def __init__(self, headless: bool = True):
@@ -93,7 +93,7 @@ class GSEBondParserExcel:
             # Find the correct sheet
             target_sheet = None
             for sheet in xl.sheet_names:
-                if 'GOG NOTES AND BONDS' in sheet.upper():
+                if 'GOG NOTES AND BONDS' in str(sheet).upper():
                     target_sheet = sheet
                     break
             
@@ -104,12 +104,12 @@ class GSEBondParserExcel:
             logger.info(f"Using sheet: {target_sheet}")
             
             # Read with no header first to find the correct row
-            df = pd.read_excel(filepath, sheet_name=target_sheet, header=None)
+            raw_df = pd.read_excel(filepath, sheet_name=target_sheet, header=None)
             
             # Find the header row dynamically
-            header_row_idx = None
-            for idx, row in df.iterrows():
-                row_str = str(row.values).upper()
+            header_row_idx: Optional[int] = None
+            for idx in range(len(raw_df)):
+                row_str = str(raw_df.iloc[idx].values).upper()
                 if 'TENOR' in row_str and 'VOLUME' in row_str:
                     header_row_idx = idx
                     break
@@ -121,12 +121,15 @@ class GSEBondParserExcel:
             logger.info(f"Found header at row {header_row_idx}")
             
             # Set header and slice data
-            df.columns = df.iloc[header_row_idx]
-            df = df.iloc[header_row_idx + 1:].reset_index(drop=True)
+            df = raw_df.iloc[header_row_idx + 1:].copy()
+            df.columns = pd.Index(raw_df.iloc[header_row_idx].values)
+            df = df.reset_index(drop=True)
             
             # Clean column names
-            df.columns = [str(c).strip().replace('\n', ' ') for c in df.columns]
+            df.columns = pd.Index([str(c).strip().replace('\n', ' ') for c in df.columns])
             
+            # Ensure df is a DataFrame (type assertion for type checker)
+            assert isinstance(df, pd.DataFrame)
             return self._extract_target_bonds(df)
             
         except Exception as e:
@@ -207,6 +210,12 @@ class GSEBondParserExcel:
         # os.remove(filepath)
 
 def main():
+    # Configure logging for standalone execution
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    )
+    
     parser = GSEBondParserExcel()
     parser.run()
 
