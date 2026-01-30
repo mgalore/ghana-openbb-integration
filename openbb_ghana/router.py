@@ -7,7 +7,7 @@ from openbb_ghana.gse_bond_parser_excel import GSEBondParserExcel
 
 router = Router(prefix="", description="Ghana financial data.")
 
-@router.command
+@router.command()
 def fx() -> List[GhanaFXData]:
     """Get the latest USD/GHS FX rates from Bank of Ghana."""
     file_path = "bog_fx_data.json"
@@ -19,7 +19,7 @@ def fx() -> List[GhanaFXData]:
     
     return [GhanaFXData(**r) for r in data.get("rates", [])]
 
-@router.command
+@router.command()
 def bonds() -> List[GhanaBondData]:
     """Get the latest GSE Bond yields and volumes."""
     parser = GSEBondParserExcel(headless=True)
